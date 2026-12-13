@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><title>Archivos S3</title>
+<h1>Archivos en S3</h1><input id="archivo" type="file">
+<button id="subir">Subir</button><button id="bajar" disabled>Descargar</button>
+<p id="estado"></p><script>
+const endpoint = "https://xzxcka75p5rvjbgr7bydbgl2t40gluqz.lambda-url.us-east-1.on.aws/";
+const estado = document.querySelector('#estado');
+const bajar = document.querySelector('#bajar');
+let key;
+async function permiso(params) {
+  const u = new URL(endpoint);
+  u.search = new URLSearchParams(params);
+  const r = await fetch(u);
+  if (!r.ok) throw Error('Lambda: ' + r.status);
+  return r.json();
+}
+document.querySelector('#subir').onclick = async () => {
+  try {
+    const f = document.querySelector('#archivo').files[0];
+    if (!f) throw Error('Selecciona un archivo');
+    if (f.size > 1024*1024) throw Error('Máximo 1 MiB en esta demo');
+    const p = await permiso({accion:'upload', nombre:f.name});
+    const r = await fetch(p.url, {method:'PUT', body:f});
+    if (!r.ok) throw Error('S3: ' + r.status);
+    key = p.key; bajar.disabled = false;
+    estado.textContent = 'Subido: ' + key;
+  } catch(e) { estado.textContent = e.message; }
+};
+bajar.onclick = async () => {
+  try {
+    const p = await permiso({accion:'download', key});
+    location.href = p.url;
+  } catch(e) { estado.textContent = e.message; }
+};
+</script></html>
